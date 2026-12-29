@@ -8,6 +8,14 @@ import cx from 'classnames';
 import { LayoutManager, cacheAs } from '@jaegertracing/plexus';
 import type { TLayoutOptions } from '@jaegertracing/plexus/lib/LayoutManager/types';
 
+import {
+  callOrderNumbers,
+  mergedServiceNodeSortKey,
+  serviceNodeDepths,
+  spanNodeSortKey,
+  startTimeReader,
+} from './callOrder';
+import { callOrderBadgeLayer } from './CallOrderBadge';
 import { getMergedServiceNodeRenderer, renderMergedServiceNodeBorder } from './MergedServiceNode';
 import { buildMergedServiceNodeGraph, type TMergedServiceNodeVertex } from './mergedServiceNodeGraph';
 import { getNodeRenderer, renderNodeVectorBorder } from './OpNode';
@@ -83,7 +91,7 @@ function TraceGraph({ headerHeight, trace, uiFind, onSearchResults, traceGraphCo
     [serviceLevelNodes]
   );
   const { options, setOption, urlOverridesUserDefaults, saveUrlOptions } = useTraceGraphOptions(heuristics);
-  const { detailLevel, splitByInstance, colorBy, spacing } = options;
+  const { detailLevel, splitByInstance, colorBy, showCallOrder, spacing } = options;
 
   // A manager lays out with the spacing that it was created with, so a change of the spacing creates
   // another manager.
@@ -118,6 +126,24 @@ function TraceGraph({ headerHeight, trace, uiFind, onSearchResults, traceGraphCo
       ? getUiFindVertexKeys(uiFind, spanGraph.vertices, denseMemberSpans)
       : getUiFindVertexKeys(uiFind, mergedServiceNodeGraph!.vertices, mergedServiceNodeSpans);
   }, [uiFind, spanGraph, mergedServiceNodeGraph]);
+  // The cost of the numbers is two passes over the service nodes, or one pass over the spans at the Span level,
+  // and a sort of the nodes. A node whose span has no start time adds one pass over all spans of the trace.
+  const overlayLayers = React.useMemo(() => {
+    if (!showCallOrder) return [];
+    const startTimeOf = startTimeReader(trace.spans);
+    if (spanGraph) {
+      return [
+        callOrderBadgeLayer(
+          callOrderNumbers(spanGraph.vertices, vertex => spanNodeSortKey(vertex, startTimeOf))
+        ),
+      ];
+    }
+    const depthOfServiceNode = serviceNodeDepths(serviceNodes);
+    const numbers = callOrderNumbers(mergedServiceNodeGraph!.vertices, vertex =>
+      mergedServiceNodeSortKey(vertex, serviceNodes, depthOfServiceNode, startTimeOf)
+    );
+    return [callOrderBadgeLayer(numbers)];
+  }, [showCallOrder, trace, spanGraph, mergedServiceNodeGraph, serviceNodes]);
 
   React.useEffect(() => {
     onSearchResults(uiFindVertexKeys);
@@ -141,6 +167,7 @@ function TraceGraph({ headerHeight, trace, uiFind, onSearchResults, traceGraphCo
           renderNode={cacheAs(`trace-graph/nodes/render/${colorBy}`, getNodeRenderer(colorBy, useOtelTerms))}
           renderBorder={renderNodeVectorBorder}
           uiFindVertexKeys={uiFindVertexKeys}
+          overlayLayers={overlayLayers}
           layoutManager={layoutManager}
         />
       ) : (
@@ -154,6 +181,7 @@ function TraceGraph({ headerHeight, trace, uiFind, onSearchResults, traceGraphCo
           )}
           renderBorder={renderMergedServiceNodeBorder}
           uiFindVertexKeys={uiFindVertexKeys}
+          overlayLayers={overlayLayers}
           layoutManager={layoutManager}
         />
       )}
@@ -181,7 +209,7 @@ function TraceGraph({ headerHeight, trace, uiFind, onSearchResults, traceGraphCo
               </a>
             }
           >
-            {getHelpContent(detailLevel, useOtelTerms)}
+            {getHelpContent(detailLevel, showCallOrder, useOtelTerms)}
           </Card>
         )}
       </div>
