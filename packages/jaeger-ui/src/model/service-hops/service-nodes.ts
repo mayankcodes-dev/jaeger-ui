@@ -4,6 +4,7 @@
 import { SpanKind, StatusCode } from '../../types/otel';
 import type { AttributeValue, IOtelSpan, IOtelTrace } from '../../types/otel';
 import type { Nanoseconds } from '../../types/units';
+import { microsToNanos } from '../../utils/date';
 
 // The span attributes that name the callee of a call. The first one with a non-empty value
 // gives the name of a synthetic service node, and a renamed attribute has its newest name first
@@ -51,11 +52,22 @@ export interface IServiceNode {
 
 type TServiceNodeWithoutStatistics = Omit<IServiceNode, 'duration' | 'selfTime' | 'hasError'>;
 
-// The start and the end of a span as it was received, in nanoseconds since the Unix epoch.
+// The start and the end of a span in nanoseconds since the Unix epoch.
 // The end is the start for a span that ends before it starts, so such a span has no duration.
 interface IInterval {
   start: bigint;
   end: bigint;
+}
+
+// A span that was received without a start time has 0n in startTimeUnixNano. The interval of such a
+// span is made of the times that the trace loader gave it, because a start of zero would make its
+// duration the time since 1970.
+function spanInterval(span: IOtelSpan): IInterval {
+  const receivedStart = span.startTimeUnixNano;
+  const isStartMissing = receivedStart === 0n;
+  const start = isStartMissing ? microsToNanos(span.startTime) : receivedStart;
+  const end = isStartMissing ? microsToNanos(span.endTime) : span.endTimeUnixNano;
+  return { start, end: end > start ? end : start };
 }
 
 type TCompareSpans = (a: IOtelSpan, b: IOtelSpan) => number;
@@ -65,9 +77,7 @@ type TCompareSpans = (a: IOtelSpan, b: IOtelSpan) => number;
 function readIntervals(spans: ReadonlyArray<IOtelSpan>): Map<IOtelSpan, IInterval> {
   const intervalOf = new Map<IOtelSpan, IInterval>();
   for (const span of spans) {
-    const start = span.startTimeUnixNano;
-    const end = span.endTimeUnixNano;
-    intervalOf.set(span, { start, end: end > start ? end : start });
+    intervalOf.set(span, spanInterval(span));
   }
   return intervalOf;
 }

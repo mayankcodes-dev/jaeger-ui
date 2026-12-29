@@ -255,6 +255,12 @@ export const getSuitableTimeUnit = (microseconds: number): LongTimeUnit => {
   })!;
 };
 
+// An uploaded legacy trace is not validated, and BigInt() throws on a number that is not an
+// integer, so a fractional value is truncated and a missing or non-finite one counts as zero.
+export function microsToNanos(microseconds: number): bigint {
+  return Number.isFinite(microseconds) ? BigInt(Math.trunc(microseconds)) * 1000n : 0n;
+}
+
 export function convertTimeUnitToShortTerm(timeUnit: LongTimeUnit): ShortTimeUnit | '' {
   return timeUnitToShortTermMapper[timeUnit] ?? '';
 }

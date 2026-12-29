@@ -17,6 +17,7 @@ import {
   IScope,
   UNKNOWN_SCOPE_NAME,
 } from '../../types/otel';
+import { microsToNanos } from '../../utils/date';
 import { classifySpan } from '../../utils/genai/detect';
 import { makeAttributes } from '../attributes';
 import { getParentSpanID, getNonParentReferences } from './span';
@@ -69,12 +70,6 @@ const FIELD_HOLDS_TAG_VALUE: ReadonlyMap<string, (span: IOtelSpan, value: unknow
   ['otel.library.version', isScopeVersion],
   ['w3c.tracestate', (span: IOtelSpan, value: unknown) => value === span.traceState],
 ]);
-
-// An uploaded legacy trace is not validated, and BigInt() throws on a number that is not an
-// integer, so a fractional value is truncated and a missing or non-finite one counts as zero.
-function microsToNanos(microseconds: number): bigint {
-  return Number.isFinite(microseconds) ? BigInt(Math.trunc(microseconds)) * 1000n : 0n;
-}
 
 export default class OtelSpanFacade implements IOtelSpan {
   private legacySpan: Span;

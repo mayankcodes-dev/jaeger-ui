@@ -144,7 +144,8 @@ function statisticsOf(serviceNodes: ReturnType<typeof splitIntoServiceNodes>) {
 }
 
 // Each expectation below is the output of the backend (internal/servicehops of the jaeger
-// repository) for the same OTLP JSON.
+// repository) for the same OTLP JSON, except the one for a span without a start time, which
+// follows the times that the trace loader gives to the span.
 describe('splitIntoServiceNodes on the times and names as the spans were received', () => {
   const A1 = '00000000000000a1';
   const A2 = '00000000000000a2';
@@ -224,23 +225,31 @@ describe('splitIntoServiceNodes on the times and names as the spans were receive
     ]);
   });
 
-  it('takes the start of a span without a start time as zero', () => {
+  it('gives a span without a start time the start and the duration that the trace loader gives it', () => {
     const trace = wireOTLPToTrace({
       resourceSpans: [
         otlpResource('A', [
           otlpSpan(A1, spanKindWire.server, {
             name: 'started',
-            startTimeUnixNano: '1000',
-            endTimeUnixNano: '2000',
+            startTimeUnixNano: '1767225600000001500',
+            endTimeUnixNano: '1767225600000009000',
           }),
-          otlpSpan(B2, spanKindWire.server, { name: 'unstarted', endTimeUnixNano: '2999' }),
+        ]),
+        otlpResource('B', [
+          otlpSpan(B2, spanKindWire.server, {
+            parentSpanId: A1,
+            name: 'unstarted',
+            endTimeUnixNano: '1767225600000005999',
+          }),
         ]),
       ],
     });
 
+    expect(trace.spans.map(span => span.duration)).toEqual([7, 4]);
+    // The start of "unstarted" is the start of its parent in whole microseconds.
     expect(statisticsOf(splitIntoServiceNodes(trace))).toEqual([
-      { endpoint: 'unstarted', duration: 2999, selfTime: 2999 },
-      { endpoint: 'started', duration: 1000, selfTime: 1000 },
+      { endpoint: 'started', duration: 7500, selfTime: 4000 },
+      { endpoint: 'unstarted', duration: 4000, selfTime: 4000 },
     ]);
   });
 
