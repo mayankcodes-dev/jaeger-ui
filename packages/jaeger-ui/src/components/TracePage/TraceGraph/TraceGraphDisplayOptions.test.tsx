@@ -6,7 +6,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
-import { DEFAULT_TRACE_GRAPH_OPTIONS, EColorBy, EDetailLevel, type TTraceGraphOptions } from './options';
+import {
+  DEFAULT_TRACE_GRAPH_OPTIONS,
+  EColorBy,
+  EDetailLevel,
+  EGraphSpacing,
+  type TTraceGraphOptions,
+} from './options';
 import TraceGraphDisplayOptions from './TraceGraphDisplayOptions';
 
 async function openPopover(options: Partial<TTraceGraphOptions> = {}, urlOverridesUserDefaults = false) {
@@ -22,8 +28,8 @@ async function openPopover(options: Partial<TTraceGraphOptions> = {}, urlOverrid
   );
   fireEvent.mouseEnter(screen.getByText('Display'));
   const popover = await screen.findByRole('tooltip');
-  const [nodesGroup, colorByGroup] = within(popover).getAllByRole('group');
-  return { setOption, saveUrlOptions, popover, nodesGroup, colorByGroup };
+  const [nodesGroup, colorByGroup, layoutGroup] = within(popover).getAllByRole('group');
+  return { setOption, saveUrlOptions, popover, nodesGroup, colorByGroup, layoutGroup };
 }
 
 // Renders the popover and clears the URL override when the action saves, so a test can see the button turn
@@ -77,6 +83,37 @@ describe('<TraceGraphDisplayOptions>', () => {
     expect(await descriptionBehindHelpIcon(nodesGroup, 'Split by instance')).toBe(
       'Draws calls to different instances of a service as separate nodes.'
     );
+  });
+
+  it('shows the spacing in the Layout group, with its name, its help icon and "Compact" chosen', async () => {
+    const { layoutGroup } = await openPopover();
+
+    expect(within(layoutGroup).getByText('Layout')).toBeInTheDocument();
+    expect(within(layoutGroup).getByText('Spacing')).toBeInTheDocument();
+    expect(within(layoutGroup).getByRole('radiogroup', { name: 'Spacing' })).toBeInTheDocument();
+    expect(labelsOf(layoutGroup, 'radio')).toEqual(['Compact', 'Comfortable']);
+    expect(within(layoutGroup).getByLabelText('Compact')).toBeChecked();
+    expect(await descriptionBehindHelpIcon(layoutGroup, 'Spacing')).toBe(
+      'Sets how much space the layout leaves between the nodes.'
+    );
+  });
+
+  it('checks the spacing of the options, and sets the spacing that the user chooses', async () => {
+    const { setOption, layoutGroup } = await openPopover({ spacing: EGraphSpacing.Comfortable });
+    expect(within(layoutGroup).getByLabelText('Comfortable')).toBeChecked();
+    expect(within(layoutGroup).getByLabelText('Compact')).not.toBeChecked();
+
+    await userEvent.click(within(layoutGroup).getByLabelText('Compact'));
+
+    expect(setOption.mock.calls).toEqual([['spacing', EGraphSpacing.Compact]]);
+  });
+
+  it('enables the spacing at the Span level', async () => {
+    const { layoutGroup } = await openPopover({ detailLevel: EDetailLevel.Span });
+
+    within(layoutGroup)
+      .getAllByRole('radio')
+      .forEach(radio => expect(radio).toBeEnabled());
   });
 
   it('checks the controls of the current options', async () => {
