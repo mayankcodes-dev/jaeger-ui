@@ -5,17 +5,21 @@ import { loadLevelsTestTrace } from './levelsTestTrace';
 import { buildMergedServiceNodeGraph, type TMergedServiceNodeGraph } from './mergedServiceNodeGraph';
 import { traceOfSpans } from '../../../model/test/traceOfSpans';
 import { derivationByName } from '../../../model/service-hops/derivations';
-import { mergeServiceNodes } from '../../../model/service-hops/merged-nodes';
+import { mergeServiceNodes, type IMergeOptions } from '../../../model/service-hops/merged-nodes';
 import { splitIntoServiceNodes } from '../../../model/service-hops/service-nodes';
 import type { IOtelTrace } from '../../../types/otel';
 
-function graphOf(trace: IOtelTrace, derivationName: string): TMergedServiceNodeGraph {
+function graphOf(
+  trace: IOtelTrace,
+  derivationName: string,
+  mergeOptions?: IMergeOptions
+): TMergedServiceNodeGraph {
   const serviceNodes = splitIntoServiceNodes(trace);
   const derivation = derivationByName(derivationName);
   return buildMergedServiceNodeGraph(
     trace,
     serviceNodes,
-    mergeServiceNodes(serviceNodes, derivation),
+    mergeServiceNodes(serviceNodes, derivation, mergeOptions),
     derivation
   );
 }
@@ -287,6 +291,45 @@ describe('buildMergedServiceNodeGraph', () => {
         isNonBlocking: true,
         hasError: true,
       });
+    });
+  });
+
+  describe('the edges into a combined node', () => {
+    // A calls B, and C sends a message to B. The first letter of an ID names the service of the span.
+    const spans = [
+      { id: 'a1', service: 'A', start: 0, end: 100 },
+      { id: 'b1', parent: 'a1', service: 'B', start: 10, end: 20, hasError: true },
+      { id: 'c1', parent: 'a1', service: 'C', start: 30, end: 60 },
+      { id: 'b2', parent: 'c1', service: 'B', kind: 'consumer' as const, start: 40, end: 50 },
+    ];
+    const edgesIntoB = (graph: TMergedServiceNodeGraph) => {
+      const serviceOfKey = new Map(graph.vertices.map(({ key, data }) => [key, data.service]));
+      return graph.edges
+        .filter(edge => serviceOfKey.get(edge.to) === 'B')
+        .map(({ from, isNonBlocking, hasError }) => ({
+          caller: serviceOfKey.get(from),
+          isNonBlocking,
+          hasError,
+        }));
+    };
+
+    it('are each non-blocking or failed by their own hops', () => {
+      const graph = graphOf(traceOfSpans(spans), 'graph-by-service', { combineRepeatedNodes: true });
+
+      expect(edgesIntoB(graph)).toEqual([
+        { caller: 'A', isNonBlocking: false, hasError: true },
+        { caller: 'C', isNonBlocking: true, hasError: false },
+      ]);
+    });
+
+    it('are blocking when one of their hops is a synchronous call and the other is a message', () => {
+      const trace = traceOfSpans([...spans, { id: 'b3', parent: 'c1', service: 'B', start: 51, end: 55 }]);
+      const graph = graphOf(trace, 'graph-by-service', { combineRepeatedNodes: true });
+
+      expect(edgesIntoB(graph)).toEqual([
+        { caller: 'A', isNonBlocking: false, hasError: true },
+        { caller: 'C', isNonBlocking: false, hasError: false },
+      ]);
     });
   });
 

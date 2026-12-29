@@ -398,8 +398,9 @@ describe('<TraceGraph> with the Digraph of Plexus', () => {
 
       await user.tab();
       await user.keyboard('{Enter}');
-      // The stops before the option are the level, the split, the help icon of the split and the coloring.
-      for (let stop = 0; stop < 5; stop++) await user.tab();
+      // The stops before the option are the level, the split and its help icon, the combining and its help
+      // icon, and the coloring.
+      for (let stop = 0; stop < 7; stop++) await user.tab();
       expect(screen.getByRole('checkbox', { name: 'Call order' })).toHaveFocus();
       await user.keyboard(' ');
 
@@ -462,6 +463,10 @@ describe('<TraceGraph> with the Digraph of Plexus', () => {
     expect(screen.getByRole('checkbox', { name: 'Split by instance' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Help: Split by instance' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: 'Combine repeated nodes' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Help: Combine repeated nodes' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('radio', { name: 'Service' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');

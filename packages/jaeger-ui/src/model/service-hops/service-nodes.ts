@@ -54,7 +54,7 @@ type TServiceNodeWithoutStatistics = Omit<IServiceNode, 'duration' | 'selfTime' 
 
 // The start and the end of a span in nanoseconds since the Unix epoch.
 // The end is the start for a span that ends before it starts, so such a span has no duration.
-interface IInterval {
+export interface IInterval {
   start: bigint;
   end: bigint;
 }
@@ -62,7 +62,7 @@ interface IInterval {
 // A span that was received without a start time has 0n in startTimeUnixNano. The interval of such a
 // span is made of the times that the trace loader gave it, because a start of zero would make its
 // duration the time since 1970.
-function spanInterval(span: IOtelSpan): IInterval {
+export function spanInterval(span: IOtelSpan): IInterval {
   const receivedStart = span.startTimeUnixNano;
   const isStartMissing = receivedStart === 0n;
   const start = isStartMissing ? microsToNanos(span.startTime) : receivedStart;
