@@ -5,7 +5,7 @@ import React, { type PropsWithChildren } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-import { EColorBy, EDetailLevel, EGraphSpacing, type TTraceGraphOptions } from './options';
+import { EColorBy, EDetailLevel, EGraphDirection, EGraphSpacing, type TTraceGraphOptions } from './options';
 import { useSavedTraceGraphOptionsStore } from './store.options';
 import { useTraceGraphOptions } from './useTraceGraphOptions';
 
@@ -43,6 +43,7 @@ describe('useTraceGraphOptions', () => {
       spacing: EGraphSpacing.Compact,
       showCallOrder: false,
       combineRepeatedNodes: false,
+      direction: EGraphDirection.Auto,
     });
   });
 
@@ -58,6 +59,7 @@ describe('useTraceGraphOptions', () => {
       spacing: EGraphSpacing.Compact,
       showCallOrder: false,
       combineRepeatedNodes: false,
+      direction: EGraphDirection.Auto,
     });
   });
 
@@ -89,6 +91,7 @@ describe('useTraceGraphOptions', () => {
       spacing: EGraphSpacing.Compact,
       showCallOrder: false,
       combineRepeatedNodes: false,
+      direction: EGraphDirection.Auto,
     });
   });
 
@@ -274,6 +277,7 @@ describe('useTraceGraphOptions', () => {
         colorBy: EColorBy.Time,
         showCallOrder: false,
         combineRepeatedNodes: false,
+        direction: EGraphDirection.Auto,
         spacing: EGraphSpacing.Compact,
       });
       expect(nextPage.current.urlOverridesUserDefaults).toBe(false);
